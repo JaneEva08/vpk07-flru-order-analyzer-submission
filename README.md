@@ -52,7 +52,8 @@ python -m unittest -v test_submission_checks
 
 - [Отчёт по заданию](report.md)
 - [Отчёт PDF со скриншотами](docs/VPk07.1-report.pdf)
-- [Индекс скриншотов](docs/screenshots/README.md)
+- [Индекс скриншотов](docs/screenshots/README.md)`r`n- [Шаблон журнала откликов](outreach-log-template.csv)
 - [Код приложения](experiments/multi-source/)
 
 Скриншоты включают фактические карточки и настройки из учебного прогона. Не используйте их как обезличенный демонстрационный набор.
+
