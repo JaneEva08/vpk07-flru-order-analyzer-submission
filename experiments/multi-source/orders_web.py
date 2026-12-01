@@ -23,6 +23,7 @@ from order_documents import (ensure_documents, add_attachment, fetch_attachment,
                              save_full_text, fetch_full_page, analysis_source)
 from analyze_order import analyze_text
 import auth
+from tenancy import request_scope
 
 STYLE = Path(__file__).with_name("ui.css").read_text(encoding="utf-8")
 PORT = int(os.environ.get("VPK07_PORT", "8013"))
@@ -61,7 +62,7 @@ def format_analysis_error(error):
         message = "Модель не ответила вовремя или соединение с провайдером прервалось. Проверьте настройки API и повторите анализ."
     elif "цитата" in lowered or "отсутствует в исходнике" in lowered:
         message = "Модель вернула требование без подтверждения в тексте заказа. Анализ не сохранён; попробуйте резервную модель или повторите запрос."
-    elif any(term in lowered for term in ("json", "schema", "схем")):
+    elif any(term in lowered for term in ("json", "schema", "схем", "valueerror", "typeerror")):
         message = "Ответ модели не прошёл проверку структуры. Запись сохранена для проверки; можно повторить анализ."
     elif any(term in lowered for term in ("ключ", "api key", "unauthorized", "401", "403")):
         message = "Провайдер отклонил запрос. Проверьте API-ключ, доступ к модели и лимит аккаунта."
@@ -847,6 +848,7 @@ def page(query, requested_order_url=None, archive_bucket=None):
                        "completed": "Завершён", "problem": "Проблема", "cancelled": "Отменён"}
         decision_options = "".join(f'<option value="{key}" {"selected" if key == order["decision_status"] else ""}>{label}</option>'
                                    for key, label in decision_labels.items())
+        response_locked = order["decision_status"] != "applied"
         response_options = "".join(f'<option value="{key}" {"selected" if key == order["response_status"] else ""}>{label}</option>'
                                    for key, label in response_labels.items())
         work_options = "".join(f'<option value="{key}" {"selected" if key == order["work_status"] else ""}>{label}</option>'
@@ -869,10 +871,15 @@ def page(query, requested_order_url=None, archive_bucket=None):
                          f'<input type="hidden" name="url" value="{url}"><input type="hidden" name="profile_id" value="{esc(card_profile_id, quote=True)}">'
                          f'<input type="hidden" name="return_to" value="{return_to}">'
                          f'<label>Решение<select name="decision">{decision_options}</select></label>'
-                         f'<label>Результат отклика<select name="response">{response_options}</select></label>'
+                         f'<label>Результат отклика<select name="response" {"disabled" if response_locked else ""} title="Выберите «Отклик отправлен», чтобы указать результат">{response_options}</select></label>'
                          f'<label>Результат заказа<select name="work">{work_options}</select></label>'
                          f'<label class="wide">Почему приняла это решение? <input name="note" value="{esc(review_note, quote=True)}" maxlength="500" placeholder="Комментарий для будущих похожих заказов"></label>'
                          f'<button>Сохранить статус</button></form></details>')
+        workflow_form = workflow_form.replace(
+            '</form></details>',
+            '<script>(function(){const f=document.currentScript.closest("details").querySelector("form"),d=f.elements.decision,r=f.elements.response;'
+            'function sync(){const enabled=d.value==="applied";r.disabled=!enabled;if(!enabled)r.value="not_sent";}'
+            'd.addEventListener("change",sync);sync();})();</script></form></details>')
         archive_return = return_to
         archive_action = ""
         if not completed and not not_taken:
@@ -1107,19 +1114,16 @@ def setup_page(error=""):
               '<label class="field">Пароль<input type="password" name="password" required minlength="12" autocomplete="new-password"></label>'
               '<label class="field">Повтори пароль<input type="password" name="password_confirm" required minlength="12" autocomplete="new-password"></label>'
               '<p class="settings-help wide">Пароль защищает вход и шифрует API-ключи. Он не отправляется во внешние API. Запомни его: без него сохраненные ключи нельзя расшифровать.</p>')
-    return auth_page("Первоначальная настройка", "Создай учетную запись", "Однопользовательский доступ к локальному сервису.", fields, "/setup", error)
+    return auth_page("Первоначальная настройка", "Создай учетную запись", "Личный кабинет: свои заказы, рубрики, анализы и API-ключи.", fields, "/setup", error)
 
 
 def login_page(error=""):
-    fields = ('<label class="field">Логин<input name="username" required autocomplete="username"></label>'
-              '<label class="field">Пароль<input type="password" name="password" required autocomplete="current-password"></label>')
-    return auth_page("Вход", "Вход в сервис", "Введи локальные учетные данные.", fields, "/login", error)
+    return start_page(True, error)
 
 
 def start_page(account_exists, error=""):
     error_html = f'<p class="collection-error">{html.escape(error)}</p>' if error else ''
-    register_link = ('' if account_exists else
-                     '<p class="register-prompt">Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>')
+    register_link = '<p class="register-prompt">Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>'
     login_form = ('<section class="settings-card start-card"><h2>Вход</h2>'
                   '<p>Продолжи работу со своими рубриками и оценками заказов.</p>'
                   '<form class="settings-form" method="post" action="/login">'
@@ -1145,7 +1149,7 @@ def register_page(error=""):
               '<label class="field">Пароль<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>'
               '<label class="field">Повтори пароль<input type="password" name="password_confirm" required minlength="8" autocomplete="new-password"></label>'
               '<p class="settings-help wide">Минимум 8 символов. Запомни пароль: он используется для шифрования API-ключей.</p>')
-    page = auth_page("Регистрация", "Создать аккаунт", "Однопользовательский доступ к локальному сервису.", fields, "/setup", error)
+    page = auth_page("Регистрация", "Создать аккаунт", "Личный кабинет: свои заказы, рубрики, анализы и API-ключи.", fields, "/setup", error)
     return page.replace('</form></section></main></html>',
                         '</form><p class="register-prompt">Уже есть аккаунт? <a href="/">Войти</a></p></section></main></html>')
 
@@ -1284,6 +1288,18 @@ def settings_page(selected_profile_id=None, status=""):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def end_headers(self):
+        # Private pages and exports must not survive a switch of accounts in cache.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def send_error(self, code, message=None, explain=None):
+        # HTTP reason phrases are Latin-1; localized details belong in the body.
+        if message and not message.isascii():
+            explain, message = message, None
+        super().send_error(code, message, explain)
+
+    @request_scope
     def do_POST(self):
         if self.path not in ("/setup", "/login", "/logout", "/save-api-settings", "/test-api-settings", "/analyze", "/ingest", "/review", "/workflow", "/archive-state", "/favorite-toggle", "/save-settings", "/create-profile", "/manage-profile",
                              "/select-profile", "/save-full-text", "/fetch-full-page", "/refresh-order-text",
@@ -1938,37 +1954,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Location", redirect_to)
         self.end_headers()
 
+    @request_scope
     def do_GET(self):
         parsed = urlparse(self.path)
         logged_in = auth.session_valid(self.headers.get("Cookie", ""))
-        if not auth.is_initialized():
-            if parsed.path == "/" or parsed.path == "/login":
-                body = start_page(False).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-            if parsed.path in ("/setup", "/register"):
-                body = register_page().encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-            else:
-                self.send_response(303)
-                self.send_header("Location", "/")
-                self.end_headers()
-                return
         if parsed.path in ("/setup", "/register"):
-            self.send_response(303)
-            self.send_header("Location", "/")
+            body = register_page().encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
+            self.wfile.write(body)
             return
         if parsed.path == "/" and not logged_in:
             body = start_page(True).encode("utf-8")
