@@ -1,0 +1,141 @@
+{
+  "active": "multi_source",
+  "profiles": {
+    "landing": {
+      "name": "Лендинги FL.ru",
+      "category_url": "https://www.fl.ru/projects/category/saity/landing/",
+      "include_terms": [
+        "лендинг",
+        "лэндинг",
+        "landing"
+      ],
+      "capabilities": [
+        "форма заявки",
+        "калькулятор",
+        "мини-CRM",
+        "Битрикс24",
+        "LLM-чат-бот"
+      ],
+      "type_rules": {
+        "Лендинг": [
+          "лендинг",
+          "лэндинг",
+          "landing",
+          "одностранич"
+        ],
+        "Сайт-визитка": [
+          "визитк"
+        ],
+        "Многостраничный сайт": [
+          "многостранич",
+          "корпоративн",
+          "сайт для отеля"
+        ],
+        "Интернет-магазин": [
+          "магазин",
+          "корзин",
+          "товаров"
+        ],
+        "Доработка сайта": [
+          "доработ",
+          "передел",
+          "редизайн",
+          "правки"
+        ]
+      },
+      "priorities": {
+        "Лендинг": 3,
+        "Сайт-визитка": 2,
+        "Многостраничный сайт": 1
+      }
+    },
+    "bots": {
+      "name": "Боты FL.ru",
+      "category_url": "https://www.fl.ru/projects/category/programmirovanie/razrabotka-chat-botov/",
+      "include_terms": [
+        "бот",
+        "чат-бот",
+        "чат бот",
+        "chatbot",
+        "chat bot",
+        "telegram bot",
+        "telegram-бот",
+        "телеграм-бот",
+        "телеграмм-бот",
+        "aiogram",
+        "mini app",
+        "mini-app",
+        "бот в max"
+      ],
+      "capabilities": [
+        "Telegram-боты на Python",
+        "сценарные ответы и сбор заявок",
+        "подключение LLM для ответов",
+        "интеграция с API",
+        "формы и сохранение данных",
+        "админ-панель/мини-CRM",
+        "SQLite и веб-сервис",
+        "анализ требований и подготовка вопросов"
+      ],
+      "type_rules": {
+        "Telegram-бот": [
+          "telegram",
+          "телеграм",
+          "aiogram",
+          "python-telegram-bot"
+        ],
+        "Бот с LLM/AI": [
+          "llm",
+          "нейросет",
+          "ии",
+          "искусственн",
+          "умными ответами"
+        ],
+        "Интеграция/доработка бота": [
+          "доработ",
+          "исправ",
+          "интеграц",
+          "подключить"
+        ],
+        "Mini App": [
+          "mini app",
+          "mini-app",
+          "мини-апп"
+        ],
+        "Другой бот": [
+          "бот",
+          "чат-бот",
+          "чат бот"
+        ]
+      },
+      "priorities": {
+        "Простой сценарный бот": 3,
+        "Бот с интеграциями или LLM": 2,
+        "Mini App / комплексная система": 1
+      }
+    },
+    "multi_source": {
+      "name": "FL.ru — сайты, автоматизация, AI",
+      "category_url": "https://www.fl.ru/projects/category/saity/",
+      "category_urls": [
+        "https://www.fl.ru/projects/category/saity/",
+        "https://www.fl.ru/projects/category/avtomatizaciya-biznesa/",
+        "https://www.fl.ru/projects/category/ai-iskusstvenniy-intellekt/"
+      ],
+      "include_terms": [],
+      "capabilities": [
+        "лендинги и сайты на несколько страниц",
+        "формы и калькуляторы",
+        "мини-CRM и подключение к Битрикс24",
+        "боты и чат-боты с LLM",
+        "интеграции и автоматизация по API"
+      ],
+      "type_rules": {
+        "AI и LLM": ["искусственн интеллект", "нейросет", "llm", "gpt", "chatgpt", "rag", "ai"],
+        "Автоматизация и интеграции": ["автоматизац", "интеграц", "api", "crm", "n8n", "парсинг", "бот"],
+        "Сайты и веб-разработка": ["сайт", "лендинг", "лендин", "верстк", "wordpress", "tilda", "доработк"]
+      },
+      "priorities": {}
+    }
+  }
+}
