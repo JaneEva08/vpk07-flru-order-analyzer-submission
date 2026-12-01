@@ -99,7 +99,7 @@ def ensure_processing_log(db):
         LEFT JOIN order_documents d ON d.order_url=o.url AND d.kind='full_text'
         WHERE NOT EXISTS (SELECT 1 FROM processing_log l
                           WHERE l.profile_id=pa.profile_id AND l.order_url=pa.order_url
-                            AND l.status='saved_result')""")
+                            AND l.status IN ('saved_result','completed','escalated'))""")
     # Earlier runs could record a failed safe-result as an escalation because
     # it also has escalate=true. Keep historical errors out of the escalation bucket.
     for row in db.execute("SELECT id,error,result_json FROM processing_log WHERE status='escalated'").fetchall():
