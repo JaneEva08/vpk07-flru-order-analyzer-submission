@@ -282,7 +282,7 @@ def results_page(query=None):
             result = {}
         fit = result.get('fit_assessment') or {}
         recommendation = {'consider':'Рассмотреть','reject':'Отказ','clarify':'Уточнить'}.get(fit.get('recommendation'), '')
-        status = {'completed':'Успешно','escalated':'Эскалация человеку','error':'Ошибка обработки','saved_result':'Сохранённый результат'}.get(row['status'], row['status'])
+        status = {'completed':'Успешно','escalated':'Эскалация человеку','error':'Ошибка обработки','saved_result':'Результат, сохранённый до появления журнала'}.get(row['status'], row['status'])
         order_link = f'<a href="{esc(row["order_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{esc(row["title"] or row["order_url"])} ↗</a>'
         detail_link = ''
         match = re.search(r'/projects/(\d+)/', row['order_url'])
@@ -600,6 +600,16 @@ def page(query, requested_order_url=None, archive_bucket=None):
         analysis_history.setdefault(history_key, []).append({
             "id": row[0], "result": version_result, "created_at": row[6], "status": row[4],
             "source_text_version": row[7]})
+    for history_key, versions_for_order in analysis_history.items():
+        attempts = [item for item in versions_for_order if item["status"] != "saved_result"]
+        historical = [item for item in versions_for_order if item["status"] == "saved_result"]
+        if attempts and historical:
+            first_attempt = attempts[0]
+            historical = [item for item in historical if not (
+                item["created_at"] == first_attempt["created_at"] and
+                item["source_text_version"] in (None, first_attempt["source_text_version"]) and
+                item["result"] == first_attempt["result"])]
+            analysis_history[history_key] = sorted(historical + attempts, key=lambda item: item["id"])
     text_history = {}
     for row in text_version_rows:
         text_history.setdefault(row[1], []).append({
@@ -1898,6 +1908,8 @@ class Handler(BaseHTTPRequestHandler):
                 row = db.execute("SELECT title,description FROM orders WHERE url=?", (url,)).fetchone()
                 source, full, attached = analysis_source(db, url, row[0], row[1], text_version=source_text_version)
                 validate_analysis_material(source, full, attached)
+                ensure_profile_analyses(db)
+                ensure_processing_log(db)
                 examples = similar_feedback(db, profile_id, url, row[0], source)
                 context = (format_feedback(examples) if examples else
                            "Подходящих прошлых решений в этой рубрике пока нет. "
@@ -1925,7 +1937,6 @@ class Handler(BaseHTTPRequestHandler):
                     generic.pop("feedback_examples", None)
                     db.execute("UPDATE orders SET analysis_json=?,analysis_error=NULL WHERE url=?",
                                (json.dumps(generic, ensure_ascii=False), url))
-                ensure_processing_log(db)
                 status = ("error" if result.get("analysis_error") else
                           "escalated" if result.get("escalate") else "completed")
                 db.execute("""INSERT INTO processing_log(profile_id,order_url,source_text,result_json,status,error,source_text_version)
